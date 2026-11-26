@@ -18,6 +18,14 @@ Vratika is a macOS app for named timers and daily habits. Build interval routine
 
 ![Vratika’s dark dashboard with timer cards, habits, and color-coded calendar entries](docs/screenshots/dashboard-dark.png)
 
+### Interval timer
+
+![Isometric workout timer paused during a wall sit, with progress through four rounds](docs/screenshots/interval-timer.png)
+
+### Breathing timer
+
+![Humming breathing timer showing the inhale countdown and progress through the session](docs/screenshots/breathing-timer.png)
+
 ### Timer and habit editors
 
 #### Create a timer
