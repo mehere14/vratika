@@ -20,9 +20,13 @@ Vratika is a macOS app for named timers and daily habits. Build interval routine
 
 ### Timer and habit editors
 
-| Create a timer | Customize a habit |
-| --- | --- |
-| ![New timer editor with interval and breathing options, steps, rounds, and a color picker](docs/screenshots/timer-editor.png) | ![Habit editor with a name field, icon choices, and a color picker](docs/screenshots/habit-editor.png) |
+#### Create a timer
+
+![New timer editor with interval and breathing options, steps, rounds, and a color picker](docs/screenshots/timer-editor.png)
+
+#### Customize a habit
+
+![Habit editor with a name field, icon choices, and a color picker](docs/screenshots/habit-editor.png)
 
 ## Build and run
 
