@@ -170,7 +170,7 @@ struct CustomColorWell: View {
 
 /// Type for the whole app. Fonts are Google Fonts (SIL Open Font License) bundled in Resources/Fonts.
 /// - Instrument Sans: all interface text. It is a variable font from regular (400) to bold (700).
-/// - Amita: only the Vratika wordmark. A calligraphic Devanagari face with matching Latin, a nod to the Sanskrit root.
+/// - Amita: the Vratika wordmark (bold) and the date heading on Home (regular). A calligraphic Devanagari face with matching Latin, a nod to the Sanskrit root.
 /// - The system font, light with monospaced digits: only the large timer numbers, which need a light weight
 ///   Instrument Sans does not have.
 enum Typeface {
@@ -191,6 +191,9 @@ enum Typeface {
     static func display(_ size: CGFloat) -> Font { ui(size, .semibold) }
 
     static func wordmark(_ size: CGFloat) -> Font { .custom("Amita-Bold", size: size) }
+
+    /// Today's date on Home, in Amita's lighter weight so it reads as a heading rather than a logo.
+    static func dateline(_ size: CGFloat) -> Font { .custom("Amita-Regular", size: size) }
 
     static func number(_ size: CGFloat) -> Font { .system(size: size, weight: .light).monospacedDigit() }
 }

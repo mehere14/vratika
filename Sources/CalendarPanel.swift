@@ -42,10 +42,12 @@ struct CalendarPanel: View {
                                             removal: .opacity))
             }
             .clipped()
-            Text(summary)
-                .font(Typeface.ui(12 * k))
-                .foregroundStyle(Palette.secondary)
-                .contentTransition(.numericText())
+            if let summary {
+                Text(summary)
+                    .font(Typeface.ui(13 * k, .medium))
+                    .foregroundStyle(Palette.secondary)
+                    .contentTransition(.numericText())
+            }
         }
         .padding(20 * k)
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22 * k))
@@ -189,14 +191,26 @@ struct CalendarPanel: View {
         return names.isEmpty ? "\(day), nothing logged" : "\(day): \(names.joined(separator: ", "))"
     }
 
-    private var summary: String {
-        let days = calendar.range(of: .day, in: .month, for: month)!.count
-        let count = (0..<days).filter { offset in
+    /// How many of the month's days so far have something logged, for the chosen filter.
+    /// Past months count all their days; the current month counts up to today; future months say nothing.
+    private var summary: String? {
+        let monthDays = calendar.range(of: .day, in: .month, for: month)!.count
+        let elapsed: Int
+        if isCurrentMonth {
+            elapsed = calendar.component(.day, from: Date())
+        } else if month > Date() {
+            return nil
+        } else {
+            elapsed = monthDays
+        }
+        let count = (0..<elapsed).filter { offset in
             !colors(on: ActivityLog.key(for: calendar.date(byAdding: .day, value: offset, to: month)!)).isEmpty
         }.count
-        let monthName = month.formatted(.dateTime.month(.wide))
-        let what = filter.flatMap { id in items.first { $0.id == id }?.name } ?? "Something"
-        return "\(what) done on \(count) \(count == 1 ? "day" : "days") in \(monthName)."
+        let span = isCurrentMonth ? "\(count) of \(elapsed) days so far this month" : "\(count) of \(elapsed) days"
+        if let name = filter.flatMap({ id in items.first { $0.id == id }?.name }) {
+            return "\(name): done \(span)"
+        }
+        return "Something done: \(span)"
     }
 }
 

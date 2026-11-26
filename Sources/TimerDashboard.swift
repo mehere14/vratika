@@ -95,27 +95,32 @@ struct TimerDashboard: View {
         }
     }
 
+    /// The day is the heading of Home. The name sits above it as a small signature, so the two never compete.
     private var homeHeader: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 4 * k) {
-                HStack(alignment: .firstTextBaseline, spacing: 12 * k) {
+        VStack(alignment: .leading, spacing: 2 * k) {
+            HStack(alignment: .center) {
+                HStack(alignment: .firstTextBaseline, spacing: 8 * k) {
                     Text("Vratika")
-                        .font(Typeface.wordmark(40 * k))
-                        .accessibilityAddTraits(.isHeader)
+                        .font(Typeface.wordmark(20 * k))
+                        .foregroundStyle(Palette.ink.opacity(0.75))
                     // The name's Sanskrit root, vrata: a vow kept day by day.
                     Text("व्रतिका")
-                        .font(Typeface.wordmark(22 * k))
+                        .font(Typeface.wordmark(15 * k))
                         .foregroundStyle(Palette.secondary)
                         .accessibilityHidden(true)
                 }
-                // Amita's line box is tall for its Devanagari marks; pull the date up under the wordmark.
-                .padding(.bottom, -14 * k)
-                Text(Date(), format: .dateTime.weekday(.wide).month(.wide).day())
-                    .font(Typeface.ui(14 * k, .medium))
-                    .foregroundStyle(Palette.secondary)
+                .accessibilityElement(children: .combine)
+                Spacer()
+                soundToggle
             }
-            Spacer()
-            soundToggle
+            Text(Date(), format: .dateTime.weekday(.wide).month(.wide).day())
+                .font(Typeface.dateline(58 * k))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+                // Amita's line box is tall for Devanagari marks; tuck the date closer to the name above it.
+                .padding(.top, -10 * k)
+                .padding(.bottom, -12 * k)
         }
     }
 
