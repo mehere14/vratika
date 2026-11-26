@@ -16,6 +16,11 @@ struct NamedTimersApp: App {
         .defaultSize(width: 1120, height: 760)
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(replacing: .help) {
+                Button("Vratika Support") { openHelp("support") }
+                Button("Privacy Policy") { openHelp("privacy") }
+                Button("Terms of Use") { openHelp("terms") }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Timer") { editRequest = true }
                     .keyboardShortcut("n")
@@ -37,6 +42,11 @@ struct NamedTimersApp: App {
                 }
             }
         }
+    }
+
+    private func openHelp(_ section: String) {
+        guard let url = URL(string: "https://www.coralworks.ca/vratika#\(section)") else { return }
+        NSWorkspace.shared.open(url)
     }
 }
 
