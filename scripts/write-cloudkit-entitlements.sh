@@ -17,8 +17,9 @@ case "$environment" in
     *) printf 'Use Development or Production for the CloudKit environment.\n' >&2; exit 2 ;;
 esac
 
-{
-    cat <<PLIST
+# macOS uses the same container-list key in both environments. App Store Connect
+# rejects the separate development-container-list entitlement on Mac binaries.
+cat > "$output" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -35,12 +36,8 @@ esac
     <array><string>CloudKit</string></array>
     <key>com.apple.developer.aps-environment</key>
     <string>$aps</string>
+</dict>
+</plist>
 PLIST
-    if [[ "$environment" == Development ]]; then
-        printf '    <key>com.apple.developer.icloud-container-development-container-identifiers</key>\n'
-        printf '    <array><string>%s</string></array>\n' "$container"
-    fi
-    printf '</dict>\n</plist>\n'
-} > "$output"
 
 plutil -lint "$output" >/dev/null
