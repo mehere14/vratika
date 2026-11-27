@@ -1,6 +1,8 @@
 import AppKit
 import Combine
+import CoreData
 import Foundation
+import SwiftData
 
 enum LaunchMode: String, CaseIterable, Identifiable {
     case fullscreen = "Full screen"
@@ -14,12 +16,14 @@ enum LaunchMode: String, CaseIterable, Identifiable {
 final class TimerStore: ObservableObject {
     enum Status { case ready, running, paused, finished }
 
-    @Published private(set) var sequences: [TimerSequence]
+    @Published private(set) var sequences: [TimerSequence] = []
     @Published private(set) var selectedID: UUID?
     @Published private(set) var status: Status = .ready
     @Published private(set) var elapsed: Double = 0
-    @Published private(set) var habits: [Habit]
-    @Published private(set) var log: ActivityLog
+    @Published private(set) var habits: [Habit] = []
+    @Published private(set) var log = ActivityLog()
+    @Published private(set) var startupFailure: String?
+    @Published var storageError: String?
     @Published var sounds: Bool {
         didSet { defaults.set(sounds, forKey: "sounds") }
     }
@@ -29,6 +33,9 @@ final class TimerStore: ObservableObject {
 
     private let defaults: UserDefaults
     private let now: () -> Double
+    private var library: TimerLibrary?
+    private var libraryChanges: AnyCancellable?
+    private var playingSequence: TimerSequence?
     private var beganAt: Double?
     private var tickTimer: Timer?
     private var backgroundActivity: NSObjectProtocol?
@@ -39,35 +46,105 @@ final class TimerStore: ObservableObject {
 
     // Wall-clock time keeps advancing while the Mac sleeps, unlike system uptime, so a timer
     // that spans a sleep resumes at the right point instead of stalling.
-    init(defaults: UserDefaults = .standard, now: @escaping () -> Double = { Date().timeIntervalSince1970 }) {
+    init(defaults: UserDefaults = .standard, now: @escaping () -> Double = { Date().timeIntervalSince1970 },
+         configuration: ModelConfiguration = ModelConfiguration("Vratika")) {
         self.defaults = defaults
         self.now = now
-        let library: [TimerSequence]
-        if let data = defaults.data(forKey: "sequences") {
-            let loaded = TimerStore.decodeLibrary(data)
-            if loaded.complete {
-                library = loaded.sequences
-            } else {
-                // Keep the unreadable original so a decoding problem never destroys the person's library.
-                if defaults.data(forKey: TimerStore.backupKey) == nil {
-                    defaults.set(data, forKey: TimerStore.backupKey)
-                }
-                library = loaded.sequences.isEmpty ? TimerSequence.examples : loaded.sequences
-            }
-        } else {
-            library = TimerSequence.examples
-            // Persist example IDs upon first launch so selection survives before the first edit.
-            if let encoded = try? JSONEncoder().encode(library) {
-                defaults.set(encoded, forKey: "sequences")
-            }
-        }
-        habits = TimerStore.load([Habit].self, key: "habits", from: defaults) ?? Habit.examples
-        log = TimerStore.load(ActivityLog.self, key: "activity", from: defaults) ?? ActivityLog()
-        let previousID = defaults.string(forKey: "selected").flatMap(UUID.init(uuidString:))
-        sequences = library
-        selectedID = library.first(where: { $0.id == previousID })?.id ?? library.first?.id
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         launchMode = defaults.string(forKey: "launchMode").flatMap(LaunchMode.init(rawValue:)) ?? .fullscreen
+        selectedID = defaults.string(forKey: "selected").flatMap(UUID.init(uuidString:))
+
+        do {
+            let library = try TimerLibrary(configuration: configuration)
+            try importPreferences(into: library)
+            self.library = library
+            display(try library.read())
+            observeLibraryChanges()
+        } catch {
+            startupFailure = error.localizedDescription
+        }
+    }
+
+    private func importPreferences(into library: TimerLibrary) throws {
+        let importedKey = "importedPreferencesIntoSwiftData"
+        guard !defaults.bool(forKey: importedKey) else { return }
+        var legacyTimers: [TimerSequence]?
+        if let data = defaults.data(forKey: "sequences") {
+            let loaded = Self.decodeLibrary(data)
+            if loaded.complete || !loaded.sequences.isEmpty { legacyTimers = loaded.sequences }
+            if !loaded.complete && defaults.data(forKey: Self.backupKey) == nil {
+                defaults.set(data, forKey: Self.backupKey)
+            }
+        }
+        let legacyHabits = Self.load([Habit].self, key: "habits", from: defaults)
+        let legacyLog = Self.load(ActivityLog.self, key: "activity", from: defaults)
+        if legacyTimers != nil || legacyHabits != nil || legacyLog != nil {
+            _ = try library.edit { snapshot in
+                if let legacyTimers {
+                    let starters = Set(TimerSequence.examples.map(\.id))
+                    snapshot.sequences.removeAll { starters.contains($0.id) }
+                    for timer in legacyTimers where !snapshot.sequences.contains(where: { $0.id == timer.id }) {
+                        snapshot.sequences.append(timer)
+                    }
+                }
+                if let legacyHabits {
+                    let starters = Set(Habit.examples.map(\.id))
+                    snapshot.habits.removeAll { starters.contains($0.id) }
+                    for habit in legacyHabits where !snapshot.habits.contains(where: { $0.id == habit.id }) {
+                        snapshot.habits.append(habit)
+                    }
+                }
+                for (day, ids) in legacyLog?.days ?? [:] {
+                    for id in ids { snapshot.log.add(id, on: day) }
+                }
+            }
+        }
+        defaults.set(true, forKey: importedKey)
+    }
+
+    private func observeLibraryChanges() {
+        let notifications = NotificationCenter.default
+        let imports = notifications.publisher(for: NSPersistentCloudKitContainer.eventChangedNotification)
+            .filter { notification in
+                guard let event = notification.userInfo?[NSPersistentCloudKitContainer.eventNotificationUserInfoKey]
+                    as? NSPersistentCloudKitContainer.Event else { return false }
+                return event.type == .import && event.succeeded && event.endDate != nil
+            }
+        libraryChanges = Publishers.Merge3(
+            imports,
+            notifications.publisher(for: .NSPersistentStoreRemoteChange),
+            notifications.publisher(for: NSApplication.didBecomeActiveNotification)
+        )
+        .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
+        .sink { [weak self] _ in self?.reloadLibrary() }
+    }
+
+    private func reloadLibrary() {
+        guard let library else { return }
+        do { display(try library.read()) }
+        catch { storageError = error.localizedDescription }
+    }
+
+    @discardableResult
+    private func editLibrary(_ change: (inout LibrarySnapshot) -> Void) -> Bool {
+        guard let library else { return false }
+        do {
+            display(try library.edit(change))
+            return true
+        } catch {
+            storageError = error.localizedDescription
+            return false
+        }
+    }
+
+    private func display(_ snapshot: LibrarySnapshot) {
+        if sequences != snapshot.sequences { sequences = snapshot.sequences }
+        if habits != snapshot.habits { habits = snapshot.habits }
+        if log != snapshot.log { log = snapshot.log }
+        if !sequences.contains(where: { $0.id == selectedID }) {
+            reset()
+            setSelection(sequences.first?.id)
+        }
     }
 
     static let backupKey = "sequences.unreadableBackup"
@@ -90,28 +167,29 @@ final class TimerStore: ObservableObject {
 
     func toggleHabit(_ habit: Habit, on day: String? = nil) {
         let day = day ?? today
-        if log.contains(habit.id, on: day) { log.remove(habit.id, on: day) } else { log.add(habit.id, on: day) }
-        persistLog()
+        let done = !log.contains(habit.id, on: day)
+        editLibrary { snapshot in
+            guard snapshot.habits.contains(where: { $0.id == habit.id }) else { return }
+            if done { snapshot.log.add(habit.id, on: day) }
+            else { snapshot.log.remove(habit.id, on: day) }
+        }
     }
 
     func save(_ habit: Habit) {
-        if let index = habits.firstIndex(where: { $0.id == habit.id }) { habits[index] = habit } else { habits.append(habit) }
-        persistHabits()
+        editLibrary { snapshot in
+            if let index = snapshot.habits.firstIndex(where: { $0.id == habit.id }) {
+                snapshot.habits[index] = habit
+            } else {
+                snapshot.habits.append(habit)
+            }
+        }
     }
 
     func delete(_ habit: Habit) {
-        habits.removeAll { $0.id == habit.id }
-        log.purge(habit.id)
-        persistHabits()
-        persistLog()
-    }
-
-    private func persistHabits() {
-        if let data = try? JSONEncoder().encode(habits) { defaults.set(data, forKey: "habits") }
-    }
-
-    private func persistLog() {
-        if let data = try? JSONEncoder().encode(log) { defaults.set(data, forKey: "activity") }
+        editLibrary {
+            $0.habits.removeAll { $0.id == habit.id }
+            $0.log.purge(habit.id)
+        }
     }
 
     /// Decodes each saved sequence on its own, so one damaged entry cannot take the rest with it.
@@ -126,7 +204,7 @@ final class TimerStore: ObservableObject {
         init(from decoder: Decoder) throws { value = try? TimerSequence(from: decoder) }
     }
 
-    var selected: TimerSequence? { sequences.first { $0.id == selectedID } }
+    var selected: TimerSequence? { playingSequence ?? sequences.first { $0.id == selectedID } }
     var position: TimelinePosition? { selected?.position(at: elapsed) }
     var isActive: Bool { status == .running || status == .paused }
 
@@ -137,30 +215,26 @@ final class TimerStore: ObservableObject {
     }
 
     func save(_ sequence: TimerSequence) {
-        let index = sequences.firstIndex { $0.id == sequence.id }
-        if let index {
-            sequences[index] = sequence
-        } else {
-            sequences.append(sequence)
-        }
+        guard editLibrary({ snapshot in
+            if let index = snapshot.sequences.firstIndex(where: { $0.id == sequence.id }) {
+                snapshot.sequences[index] = sequence
+            } else {
+                snapshot.sequences.append(sequence)
+            }
+        }), sequences.contains(where: { $0.id == sequence.id }) else { return }
         reset()
         setSelection(sequence.id)
-        persist()
     }
 
     func delete(_ sequence: TimerSequence) {
-        sequences.removeAll { $0.id == sequence.id }
-        log.purge(sequence.id)
-        persistLog()
-        if selectedID == sequence.id {
-            reset()
-            setSelection(sequences.first?.id)
+        editLibrary {
+            $0.sequences.removeAll { $0.id == sequence.id }
+            $0.log.purge(sequence.id)
         }
-        persist()
     }
 
     func toggle() {
-        guard let selected else { return }
+        guard selected != nil else { return }
         switch status {
         case .running:
             tick()
@@ -170,7 +244,9 @@ final class TimerStore: ObservableObject {
             status = .paused
         case .ready, .paused, .finished:
             if status == .finished { reset() }
-            lastPosition = selected.position(at: offset)
+            guard let sequence = self.selected else { return }
+            playingSequence = sequence
+            lastPosition = sequence.position(at: offset)
             beganAt = now()
             status = .running
             startClock()
@@ -196,6 +272,7 @@ final class TimerStore: ObservableObject {
         offset = 0
         elapsed = 0
         lastPosition = nil
+        playingSequence = nil
         loggedThisRun = false
         status = .ready
     }
@@ -204,9 +281,13 @@ final class TimerStore: ObservableObject {
         elapsed = min(Double(sequence.totalSeconds), value)
         // A run counts for the day only when it finishes.
         if !loggedThisRun && elapsed >= Double(sequence.totalSeconds) {
-            loggedThisRun = true
-            log.add(sequence.id, on: today)
-            persistLog()
+            let day = today
+            loggedThisRun = editLibrary { snapshot in
+                guard snapshot.sequences.contains(where: { $0.id == sequence.id }) else { return }
+                snapshot.log.add(sequence.id, on: day)
+            }
+            // A deletion imported while the clock was running can reset the selection.
+            guard selectedID == sequence.id else { return }
         }
         let current = sequence.position(at: elapsed)
         if current == nil {
@@ -262,9 +343,4 @@ final class TimerStore: ObservableObject {
         defaults.set(id?.uuidString, forKey: "selected")
     }
 
-    private func persist() {
-        if let data = try? JSONEncoder().encode(sequences) {
-            defaults.set(data, forKey: "sequences")
-        }
-    }
 }

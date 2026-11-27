@@ -1,0 +1,5 @@
+// Public builds run locally without a provisioning profile.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+
+#include? "GeneratedSigning/Signing.xcconfig"

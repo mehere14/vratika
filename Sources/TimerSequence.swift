@@ -44,10 +44,10 @@ struct TimerSequence: Codable, Equatable, Identifiable {
     }
 
     static let examples: [Self] = [
-        .init(name: "Isometric workout", symbol: "figure.strengthtraining.traditional", color: "peach",
+        .init(id: UUID(uuidString: "7B6BF01B-442F-462A-AF58-C4A012848001")!, name: "Isometric workout", symbol: "figure.strengthtraining.traditional", color: "peach",
               steps: [.init(name: "Wall sit", seconds: 120), .init(name: "Rest", seconds: 60)], rounds: 4),
-        .init(name: "Humming breathing", symbol: "wind", color: "mint", kind: .breathing, steps: []),
-        .init(name: "Pomodoro", symbol: "book", color: "lavender",
+        .init(id: UUID(uuidString: "7B6BF01B-442F-462A-AF58-C4A012848002")!, name: "Humming breathing", symbol: "wind", color: "mint", kind: .breathing, steps: []),
+        .init(id: UUID(uuidString: "7B6BF01B-442F-462A-AF58-C4A012848003")!, name: "Pomodoro", symbol: "book", color: "lavender",
               steps: [.init(name: "Focus", seconds: 1500), .init(name: "Break", seconds: 300)], rounds: 4)
     ]
 }

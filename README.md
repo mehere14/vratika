@@ -53,9 +53,25 @@ The script builds and locally signs Vratika for your Mac’s architecture. Run t
 ./scripts/check.sh
 ```
 
-## Local data
+## Data and iCloud
 
-Vratika saves timers, habits, activity history, and settings in macOS preferences at `~/Library/Preferences/local.namedtimers.app.plist`. The data stays on your Mac. Moving the app to the Trash in Finder leaves these preferences in place. Reinstalling under the same macOS account with the same bundle ID picks them up, including data from earlier builds named Named Timers or Ritual.
+Vratika saves timers, habits, and calendar history in SwiftData. Signed builds with the iCloud capability sync them through the private CloudKit database for the Apple Account signed in on each Mac. Local changes can be made offline and sync when iCloud is available. Sounds, launch mode, and active timer playback are device-local.
+
+On first launch, Vratika imports readable timers, habits, and history from its earlier macOS preferences. It keeps the original preferences for recovery.
+
+### CloudKit development and release
+
+The checked-in Xcode project and the plain Terminal build use local storage. An official build uses an App ID with iCloud, its associated CloudKit container, and Push Notifications enabled.
+
+For Xcode Cloud, set `VRATIKA_ICLOUD_CONTAINER_ID` in the release workflow's **Environment** section and mark it **Secret** to mask it in logs. Add a macOS **Archive** action for the **Vratika** scheme and select the App Store Connect distribution option. The post-clone script uses Xcode Cloud's team ID and generates the signing settings and entitlements in the checkout. Apple manages the signing credentials.
+
+For local CloudKit development, set `VRATIKA_DEVELOPMENT_TEAM` and `VRATIKA_ICLOUD_CONTAINER_ID` in your shell and run `./ci_scripts/ci_post_clone.sh` before opening or reloading the project. The generated files live in the ignored `Resources/GeneratedSigning` directory. To return to a public-build configuration, remove that directory.
+
+To initialize the development schema, run the signed Debug build once with `--initialize-cloudkit-schema` enabled under **Product → Scheme → Edit Scheme → Run → Arguments**. Look for confirmation in the debug console, then disable the argument. The initializer uses a temporary store.
+
+Before submitting a CloudKit build, test that a change made on one Mac appears on a second Mac signed into the same Apple Account. Deploy the schema from development to production in [CloudKit Console](https://icloud.developer.apple.com/) and test the production build there as well.
+
+The optional `./scripts/build.sh --app-store` packaging command also takes `VRATIKA_ICLOUD_CONTAINER_ID`. It requires a matching Mac App Store provisioning profile with production push notifications. Set `VRATIKA_STORE_BUILD_NUMBER` when uploading a later build.
 
 ## Fonts
 

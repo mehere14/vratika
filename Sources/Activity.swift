@@ -10,8 +10,8 @@ struct Habit: Codable, Equatable, Identifiable {
     static func blank() -> Self { .init(name: "", symbol: "checkmark.circle", color: "emerald") }
 
     static let examples: [Self] = [
-        .init(name: "Walk", symbol: "figure.walk", color: "emerald"),
-        .init(name: "Magnesium glycinate", symbol: "pills", color: "indigo")
+        .init(id: UUID(uuidString: "7B6BF01B-442F-462A-AF58-C4A012848004")!, name: "Walk", symbol: "figure.walk", color: "emerald"),
+        .init(id: UUID(uuidString: "7B6BF01B-442F-462A-AF58-C4A012848005")!, name: "Magnesium glycinate", symbol: "pills", color: "indigo")
     ]
 
     /// Icons offered in the habit editor.

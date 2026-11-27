@@ -23,6 +23,7 @@ if [[ "$mode" == --app-store ]]; then
     : "${VRATIKA_STORE_APP_SIGNING_IDENTITY:?Set the Apple Distribution signing identity}"
     : "${VRATIKA_STORE_INSTALLER_SIGNING_IDENTITY:?Set the Mac Installer Distribution signing identity}"
     : "${VRATIKA_STORE_PROFILE:?Set the path to the Mac App Store Connect provisioning profile}"
+    : "${VRATIKA_ICLOUD_CONTAINER_ID:?Set the CloudKit container identifier}"
 fi
 
 binaries=()
@@ -85,6 +86,18 @@ if [[ "$mode" == --app-store ]]; then
         printf 'The provisioning profile does not match bundle ID %s.\n' "$bundle_id" >&2
         exit 2
     fi
+    container="$VRATIKA_ICLOUD_CONTAINER_ID"
+    profile_containers=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.icloud-container-identifiers' "$profile" 2>/dev/null || true)
+    profile_services=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.icloud-services' "$profile" 2>/dev/null || true)
+    aps_environment=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.aps-environment' "$profile" 2>/dev/null || true)
+    if ! grep -Fqx "    $container" <<<"$profile_containers" ||
+       { [[ "$profile_services" != '*' ]] && ! grep -Fqx "    CloudKit" <<<"$profile_services"; } ||
+       [[ "$aps_environment" != production ]]; then
+        printf 'Use a Mac App Store provisioning profile with CloudKit container %s and production push notifications enabled.\n' "$container" >&2
+        exit 2
+    fi
+    ./scripts/write-cloudkit-entitlements.sh "$entitlements" "$container" Production
+    plutil -replace CFBundleVersion -string "${VRATIKA_STORE_BUILD_NUMBER:-2}" "$app/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $app_id" "$entitlements"
     /usr/libexec/PlistBuddy -c "Add :com.apple.developer.team-identifier string $team_id" "$entitlements"
     cp "$VRATIKA_STORE_PROFILE" "$app/Contents/embedded.provisionprofile"

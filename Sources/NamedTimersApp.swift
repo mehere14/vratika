@@ -7,11 +7,42 @@ struct NamedTimersApp: App {
     @StateObject private var windows = WindowController()
     @State private var editRequest = false
 
+    init() {
+        #if DEBUG
+        if CommandLine.arguments.contains("--initialize-cloudkit-schema") {
+            do {
+                try TimerLibrary.initializeCloudKitSchema()
+                print("CloudKit development schema initialized.")
+                exit(EXIT_SUCCESS)
+            } catch {
+                let message = "CloudKit schema initialization failed: \(error)\n"
+                FileHandle.standardError.write(Data(message.utf8))
+                exit(EXIT_FAILURE)
+            }
+        }
+        #endif
+    }
+
     var body: some Scene {
         Window("Vratika", id: "main") {
-            TimerDashboard(store: store, editRequest: $editRequest)
-                .frame(minWidth: 840, minHeight: 620)
-                .background(WindowAttachment { windows.attach($0, launchMode: store.launchMode) })
+            Group {
+                if let failure = store.startupFailure {
+                    ContentUnavailableView("Vratika couldn't open your data", systemImage: "externaldrive.badge.exclamationmark",
+                                           description: Text(failure))
+                } else {
+                    TimerDashboard(store: store, editRequest: $editRequest)
+                }
+            }
+            .frame(minWidth: 840, minHeight: 620)
+            .background(WindowAttachment { windows.attach($0, launchMode: store.launchMode) })
+            .alert("Vratika couldn't update your data", isPresented: Binding(
+                get: { store.storageError != nil },
+                set: { if !$0 { store.storageError = nil } }
+            )) {
+                Button("OK", role: .cancel) { store.storageError = nil }
+            } message: {
+                Text(store.storageError ?? "")
+            }
         }
         .defaultSize(width: 1120, height: 760)
         .windowStyle(.hiddenTitleBar)
@@ -24,6 +55,7 @@ struct NamedTimersApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Timer") { editRequest = true }
                     .keyboardShortcut("n")
+                    .disabled(store.startupFailure != nil)
             }
             CommandMenu("Timer") {
                 Button(store.status == .running ? "Pause" : "Start or Resume") { store.toggle() }

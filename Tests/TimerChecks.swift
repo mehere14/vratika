@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 @main
 struct TimerChecks {
@@ -40,11 +41,16 @@ struct TimerChecks {
             precondition(again == old)
         }
 
+        let storage = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        func database(_ name: String) -> ModelConfiguration {
+            ModelConfiguration(name, url: storage.appendingPathComponent(name + ".store"), cloudKitDatabase: .none)
+        }
+
         let suite = "local.namedtimers.checks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var time: Double = 100
-        let store = TimerStore(defaults: defaults, now: { time })
+        let store = TimerStore(defaults: defaults, now: { time }, configuration: database("playback"))
         store.sounds = false
         precondition(store.launchMode == .fullscreen && store.selected?.name == workout.name)
         store.toggle()
@@ -74,19 +80,20 @@ struct TimerChecks {
         custom.rounds = 2
         store.save(custom)
         store.launchMode = .minimized
-        let reopened = TimerStore(defaults: defaults)
+        let reopened = TimerStore(defaults: defaults, configuration: database("playback"))
         precondition(reopened.selected == custom && reopened.selected?.totalSeconds == 98)
         precondition(!reopened.sounds && reopened.launchMode == .minimized)
         reopened.delete(custom)
         precondition(reopened.sequences.count == 3 && reopened.selected?.name == workout.name)
         for example in reopened.sequences { reopened.delete(example) }
-        let empty = TimerStore(defaults: defaults)
+        let empty = TimerStore(defaults: defaults, configuration: database("playback"))
         precondition(empty.sequences.isEmpty && empty.selected == nil)
 
         // A library that cannot be read is kept, never overwritten with the starter examples.
         let damaged = Data("not json".utf8)
         defaults.set(damaged, forKey: "sequences")
-        let recovered = TimerStore(defaults: defaults)
+        defaults.removeObject(forKey: "importedPreferencesIntoSwiftData")
+        let recovered = TimerStore(defaults: defaults, configuration: database("damaged-timers"))
         precondition(recovered.sequences.count == TimerSequence.examples.count)
         precondition(defaults.data(forKey: "sequences") == damaged)
         precondition(defaults.data(forKey: TimerStore.backupKey) == damaged)
@@ -106,7 +113,7 @@ struct TimerChecks {
         let logDefaults = UserDefaults(suiteName: logSuite)!
         defer { logDefaults.removePersistentDomain(forName: logSuite) }
         var clock = Date(timeIntervalSince1970: 1_800_000_000).timeIntervalSince1970
-        let tracker = TimerStore(defaults: logDefaults, now: { clock })
+        let tracker = TimerStore(defaults: logDefaults, now: { clock }, configuration: database("activity"))
         tracker.sounds = false
         precondition(tracker.habits == Habit.examples)
         let walk = tracker.habits[0]
@@ -128,16 +135,39 @@ struct TimerChecks {
         precondition(tracker.status == .finished)
         precondition(tracker.isDone(timer.id) && tracker.log.items(on: tracker.today) == [walk.id, timer.id])
         tracker.reset()
-        let reloaded = TimerStore(defaults: logDefaults, now: { clock })
+        let reloaded = TimerStore(defaults: logDefaults, now: { clock }, configuration: database("activity"))
         precondition(reloaded.log == tracker.log && reloaded.habits == tracker.habits)
         reloaded.delete(walk)
         precondition(!reloaded.isDone(walk.id) && reloaded.habits.count == 1)
 
         // An unreadable log is set aside, not overwritten.
         logDefaults.set(Data("bad".utf8), forKey: "activity")
-        let afterDamage = TimerStore(defaults: logDefaults, now: { clock })
+        logDefaults.removeObject(forKey: "importedPreferencesIntoSwiftData")
+        let afterDamage = TimerStore(defaults: logDefaults, now: { clock }, configuration: database("damaged-log"))
         precondition(afterDamage.log == ActivityLog() && logDefaults.data(forKey: "activity.unreadableBackup") == Data("bad".utf8))
 
-        print("Passed interval, breath cadence, playback, persistence, recovery, habit and activity-log checks.")
+        // Legacy IDs and date keys survive import. A new launch must not replay the old preferences.
+        let oldHabit = Habit(name: "Legacy habit", symbol: "leaf", color: "mint")
+        let oldDay = "2026-11-02"
+        var oldLog = ActivityLog()
+        oldLog.add(custom.id, on: oldDay)
+        oldLog.add(oldHabit.id, on: oldDay)
+        defaults.removeObject(forKey: "importedPreferencesIntoSwiftData")
+        defaults.set(try! JSONEncoder().encode([custom]), forKey: "sequences")
+        defaults.set(try! JSONEncoder().encode([oldHabit]), forKey: "habits")
+        defaults.set(try! JSONEncoder().encode(oldLog), forKey: "activity")
+        defaults.set(custom.id.uuidString, forKey: "selected")
+        let imported = TimerStore(defaults: defaults, configuration: database("import"))
+        precondition(imported.sequences == [custom] && imported.selected == custom)
+        precondition(imported.habits == [oldHabit] && imported.log == oldLog)
+        imported.delete(custom)
+        imported.toggleHabit(oldHabit, on: oldDay)
+        let importedAgain = TimerStore(defaults: defaults, configuration: database("import"))
+        precondition(importedAgain.sequences.isEmpty && importedAgain.log == ActivityLog())
+        precondition(importedAgain.habits == [oldHabit])
+        imported.save(custom)
+        precondition(imported.storageError != nil && imported.sequences.isEmpty)
+
+        print("Passed interval, breath cadence, playback, SwiftData persistence, migration, recovery, habit and activity-log checks.")
     }
 }
