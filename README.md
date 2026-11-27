@@ -38,7 +38,9 @@ Vratika is a macOS app for named timers and daily habits. Build interval routine
 
 ## Build and run
 
-Requires macOS 14 or later and Xcode Command Line Tools. From the repository root, run:
+Requires macOS 14 or later. To run in Xcode, open `Vratika.xcodeproj`, select the **Vratika** scheme and **My Mac**, then press **⌘R**.
+
+To build from Terminal with Xcode Command Line Tools, run this from the repository root:
 
 ```sh
 ./scripts/build.sh

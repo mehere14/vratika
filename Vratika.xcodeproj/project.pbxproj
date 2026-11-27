@@ -1,0 +1,284 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		000000000000000000000002 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000001 /* Activity.swift */; };
+		000000000000000000000004 /* CalendarPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000003 /* CalendarPanel.swift */; };
+		000000000000000000000006 /* HabitEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000005 /* HabitEditor.swift */; };
+		000000000000000000000008 /* NamedTimersApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000007 /* NamedTimersApp.swift */; };
+		00000000000000000000000A /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000009 /* Palette.swift */; };
+		00000000000000000000000C /* SequenceEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000B /* SequenceEditor.swift */; };
+		00000000000000000000000E /* TimerDashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000D /* TimerDashboard.swift */; };
+		000000000000000000000010 /* TimerSequence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000000F /* TimerSequence.swift */; };
+		000000000000000000000012 /* TimerStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000011 /* TimerStage.swift */; };
+		000000000000000000000014 /* TimerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000013 /* TimerStore.swift */; };
+		000000000000000000000016 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000015 /* Fonts */; };
+		000000000000000000000018 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000017 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		000000000000000000000001 /* Activity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Activity.swift; sourceTree = "<group>"; };
+		000000000000000000000003 /* CalendarPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPanel.swift; sourceTree = "<group>"; };
+		000000000000000000000005 /* HabitEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HabitEditor.swift; sourceTree = "<group>"; };
+		000000000000000000000007 /* NamedTimersApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NamedTimersApp.swift; sourceTree = "<group>"; };
+		000000000000000000000009 /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		00000000000000000000000B /* SequenceEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SequenceEditor.swift; sourceTree = "<group>"; };
+		00000000000000000000000D /* TimerDashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerDashboard.swift; sourceTree = "<group>"; };
+		00000000000000000000000F /* TimerSequence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerSequence.swift; sourceTree = "<group>"; };
+		000000000000000000000011 /* TimerStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStage.swift; sourceTree = "<group>"; };
+		000000000000000000000013 /* TimerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerStore.swift; sourceTree = "<group>"; };
+		000000000000000000000015 /* Fonts */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fonts; sourceTree = "<group>"; };
+		000000000000000000000017 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		000000000000000000000019 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		00000000000000000000001A /* render-icon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "render-icon.swift"; sourceTree = "<group>"; };
+		00000000000000000000001B /* Vratika.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Vratika.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		00000000000000000000001C /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000001 /* Activity.swift */,
+				000000000000000000000003 /* CalendarPanel.swift */,
+				000000000000000000000005 /* HabitEditor.swift */,
+				000000000000000000000007 /* NamedTimersApp.swift */,
+				000000000000000000000009 /* Palette.swift */,
+				00000000000000000000000B /* SequenceEditor.swift */,
+				00000000000000000000000D /* TimerDashboard.swift */,
+				00000000000000000000000F /* TimerSequence.swift */,
+				000000000000000000000011 /* TimerStage.swift */,
+				000000000000000000000013 /* TimerStore.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		00000000000000000000001D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000015 /* Fonts */,
+				000000000000000000000017 /* PrivacyInfo.xcprivacy */,
+				000000000000000000000019 /* Info.plist */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		00000000000000000000001E /* scripts */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000001A /* render-icon.swift */,
+			);
+			path = scripts;
+			sourceTree = "<group>";
+		};
+		00000000000000000000001F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000001B /* Vratika.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		000000000000000000000020 = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000001C /* Sources */,
+				00000000000000000000001D /* Resources */,
+				00000000000000000000001E /* scripts */,
+				00000000000000000000001F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000026 /* Vratika */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000025 /* Build configuration list for PBXNativeTarget "Vratika" */;
+			buildPhases = (
+				000000000000000000000021 /* Sources */,
+				000000000000000000000022 /* Frameworks */,
+				000000000000000000000023 /* Resources */,
+				000000000000000000000024 /* Generate App Icon */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Vratika;
+			productName = Vratika;
+			productReference = 00000000000000000000001B /* Vratika.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000028 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+			};
+			buildConfigurationList = 000000000000000000000027 /* Build configuration list for PBXProject "Vratika" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000020;
+			productRefGroup = 00000000000000000000001F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000026 /* Vratika */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000023 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000016 /* Fonts in Resources */,
+				000000000000000000000018 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		000000000000000000000024 /* Generate App Icon */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/scripts/render-icon.swift",
+			);
+			name = "Generate App Icon";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/AppIcon.icns",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nxcrun swift -sdk \"$SDKROOT\" -module-cache-path \"$DERIVED_FILE_DIR/IconModuleCache\" \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000021 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000002 /* Activity.swift in Sources */,
+				000000000000000000000004 /* CalendarPanel.swift in Sources */,
+				000000000000000000000006 /* HabitEditor.swift in Sources */,
+				000000000000000000000008 /* NamedTimersApp.swift in Sources */,
+				00000000000000000000000A /* Palette.swift in Sources */,
+				00000000000000000000000C /* SequenceEditor.swift in Sources */,
+				00000000000000000000000E /* TimerDashboard.swift in Sources */,
+				000000000000000000000010 /* TimerSequence.swift in Sources */,
+				000000000000000000000012 /* TimerStage.swift in Sources */,
+				000000000000000000000014 /* TimerStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		000000000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		00000000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		00000000000000000000002B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.namedtimers.app;
+				PRODUCT_NAME = Vratika;
+			};
+			name = Debug;
+		};
+		00000000000000000000002C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.namedtimers.app;
+				PRODUCT_NAME = Vratika;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000000025 /* Build configuration list for PBXNativeTarget "Vratika" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000002B /* Debug */,
+				00000000000000000000002C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000027 /* Build configuration list for PBXProject "Vratika" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000000000029 /* Debug */,
+				00000000000000000000002A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 000000000000000000000028 /* Project object */;
+}
