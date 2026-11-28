@@ -22,6 +22,7 @@ final class TimerStore: ObservableObject {
     @Published private(set) var elapsed: Double = 0
     @Published private(set) var habits: [Habit] = []
     @Published private(set) var log = ActivityLog()
+    @Published private(set) var todayDate: Date
     @Published private(set) var startupFailure: String?
     @Published var storageError: String?
     @Published var sounds: Bool {
@@ -35,13 +36,13 @@ final class TimerStore: ObservableObject {
     private let now: () -> Double
     private var library: TimerLibrary?
     private var libraryChanges: AnyCancellable?
+    private var dateChanges: AnyCancellable?
     private var playingSequence: TimerSequence?
     private var beganAt: Double?
     private var tickTimer: Timer?
     private var backgroundActivity: NSObjectProtocol?
     private var offset: Double = 0
     private var lastPosition: TimelinePosition?
-    private var wakeObserver: NSObjectProtocol?
     private var loggedThisRun = false
 
     // Wall-clock time keeps advancing while the Mac sleeps, unlike system uptime, so a timer
@@ -50,6 +51,7 @@ final class TimerStore: ObservableObject {
          configuration: ModelConfiguration = ModelConfiguration("Vratika")) {
         self.defaults = defaults
         self.now = now
+        todayDate = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: now()))
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         launchMode = defaults.string(forKey: "launchMode").flatMap(LaunchMode.init(rawValue:)) ?? .fullscreen
         selectedID = defaults.string(forKey: "selected").flatMap(UUID.init(uuidString:))
@@ -63,6 +65,7 @@ final class TimerStore: ObservableObject {
         } catch {
             startupFailure = error.localizedDescription
         }
+        observeDateChanges()
     }
 
     private func importPreferences(into library: TimerLibrary) throws {
@@ -110,13 +113,30 @@ final class TimerStore: ObservableObject {
                     as? NSPersistentCloudKitContainer.Event else { return false }
                 return event.type == .import && event.succeeded && event.endDate != nil
             }
-        libraryChanges = Publishers.Merge3(
+        libraryChanges = Publishers.Merge(
             imports,
-            notifications.publisher(for: .NSPersistentStoreRemoteChange),
-            notifications.publisher(for: NSApplication.didBecomeActiveNotification)
+            notifications.publisher(for: .NSPersistentStoreRemoteChange)
         )
         .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
         .sink { [weak self] _ in self?.reloadLibrary() }
+    }
+
+    private func observeDateChanges() {
+        let notifications = NotificationCenter.default
+        let didBecomeActive = NSApplication.didBecomeActiveNotification
+        let resume = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+        dateChanges = Publishers.Merge3(
+            notifications.publisher(for: didBecomeActive),
+            notifications.publisher(for: .NSCalendarDayChanged),
+            resume
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] notification in
+            guard let self else { return }
+            refreshDate()
+            if notification.name == didBecomeActive { reloadLibrary() }
+            tick()
+        }
     }
 
     private func reloadLibrary() {
@@ -161,11 +181,17 @@ final class TimerStore: ObservableObject {
 
     // MARK: Habits and the activity log
 
-    var today: String { ActivityLog.key(for: Date(timeIntervalSince1970: now())) }
+    var today: String { ActivityLog.key(for: todayDate) }
+
+    private func refreshDate() {
+        let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: now()))
+        if day != todayDate { todayDate = day }
+    }
 
     func isDone(_ id: UUID, on day: String? = nil) -> Bool { log.contains(id, on: day ?? today) }
 
     func toggleHabit(_ habit: Habit, on day: String? = nil) {
+        if day == nil { refreshDate() }
         let day = day ?? today
         let done = !log.contains(habit.id, on: day)
         editLibrary { snapshot in
@@ -281,6 +307,7 @@ final class TimerStore: ObservableObject {
         elapsed = min(Double(sequence.totalSeconds), value)
         // A run counts for the day only when it finishes.
         if !loggedThisRun && elapsed >= Double(sequence.totalSeconds) {
+            refreshDate()
             let day = today
             loggedThisRun = editLibrary { snapshot in
                 guard snapshot.sequences.contains(where: { $0.id == sequence.id }) else { return }
@@ -305,12 +332,6 @@ final class TimerStore: ObservableObject {
         backgroundActivity = ProcessInfo.processInfo.beginActivity(
             options: .userInitiated, reason: "Keep timer cues on time"
         )
-        // If the Mac sleeps anyway (lid closed, Apple menu > Sleep), catch up the moment it wakes.
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -323,10 +344,6 @@ final class TimerStore: ObservableObject {
         beganAt = nil
         tickTimer?.invalidate()
         tickTimer = nil
-        if let observer = wakeObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            wakeObserver = nil
-        }
         if let activity = backgroundActivity {
             ProcessInfo.processInfo.endActivity(activity)
             backgroundActivity = nil

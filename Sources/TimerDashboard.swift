@@ -113,7 +113,7 @@ struct TimerDashboard: View {
                 Spacer()
                 soundToggle
             }
-            Text(Date(), format: .dateTime.weekday(.wide).month(.wide).day())
+            Text(store.todayDate, format: .dateTime.weekday(.wide).month(.wide).day())
                 .font(Typeface.dateline(58 * k))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

@@ -1,3 +1,5 @@
+import AppKit
+import Combine
 import Foundation
 import SwiftData
 
@@ -135,6 +137,37 @@ struct TimerChecks {
         precondition(tracker.status == .finished)
         precondition(tracker.isDone(timer.id) && tracker.log.items(on: tracker.today) == [walk.id, timer.id])
         tracker.reset()
+
+        // Foregrounding an idle app and staying open through midnight both advance the shared day.
+        func postDateChange(_ notification: Notification.Name, expecting day: String) {
+            var updates: [Date] = []
+            let observation = tracker.$todayDate.dropFirst().sink { updates.append($0) }
+            defer { observation.cancel() }
+            NotificationCenter.default.post(name: notification, object: nil)
+            let deadline = Date(timeIntervalSinceNow: 1)
+            while tracker.today != day && Date() < deadline {
+                RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+            }
+            precondition(tracker.today == day && updates == [tracker.todayDate])
+        }
+        let calendar = Calendar.current
+        func localTime(day: Int, hour: Int, minute: Int = 0) -> Double {
+            calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))!
+                .timeIntervalSince1970
+        }
+        clock = localTime(day: 29, hour: 23)
+        tracker.toggleHabit(walk)
+        clock = localTime(day: 30, hour: 0)
+        postDateChange(NSApplication.didBecomeActiveNotification, expecting: "2026-11-30")
+        precondition(!tracker.isDone(walk.id) && tracker.isDone(walk.id, on: "2026-11-29"))
+
+        clock = localTime(day: 30, hour: 23, minute: 59)
+        tracker.toggle()
+        clock += Double(timer.totalSeconds)
+        postDateChange(.NSCalendarDayChanged, expecting: "2026-12-01")
+        precondition(tracker.status == .finished && tracker.isDone(timer.id))
+        precondition(!tracker.isDone(timer.id, on: "2026-11-30"))
+
         let reloaded = TimerStore(defaults: logDefaults, now: { clock }, configuration: database("activity"))
         precondition(reloaded.log == tracker.log && reloaded.habits == tracker.habits)
         reloaded.delete(walk)

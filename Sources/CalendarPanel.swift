@@ -6,12 +6,14 @@ struct CalendarPanel: View {
     @Environment(\.uiScale) private var k
     @ObservedObject var store: TimerStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var month = Calendar.current.dateInterval(of: .month, for: Date())!.start
+    @State private var browsedMonth: Date?
     @State private var forward = true
     @State private var filter: UUID?
     @State private var openDay: String?
 
-    private let calendar = Calendar.current
+    private var calendar: Calendar { .current }
+    private var currentMonth: Date { calendar.dateInterval(of: .month, for: store.todayDate)!.start }
+    private var month: Date { browsedMonth ?? currentMonth }
 
     private struct Item: Identifiable {
         let id: UUID
@@ -53,6 +55,9 @@ struct CalendarPanel: View {
         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 22 * k))
         .overlay { RoundedRectangle(cornerRadius: 22 * k).strokeBorder(Palette.line) }
         .motion(.spring(response: 0.42, dampingFraction: 0.88), value: month)
+        .onChange(of: currentMonth) { _, currentMonth in
+            if browsedMonth == currentMonth { browsedMonth = nil }
+        }
     }
 
     // MARK: Header and filter
@@ -64,7 +69,7 @@ struct CalendarPanel: View {
                 .contentTransition(.interpolate)
             Spacer()
             if !isCurrentMonth {
-                Button("This month") { go(to: calendar.dateInterval(of: .month, for: Date())!.start) }
+                Button("This month") { go(to: currentMonth) }
                     .buttonStyle(HoverButtonStyle(cornerRadius: 7 * k))
                     .font(Typeface.ui(12 * k, .medium))
                     .foregroundStyle(Palette.secondary)
@@ -90,11 +95,11 @@ struct CalendarPanel: View {
 
     private func go(to target: Date) {
         forward = target > month
-        month = target
+        browsedMonth = target == currentMonth ? nil : target
         openDay = nil
     }
 
-    private var isCurrentMonth: Bool { calendar.isDate(month, equalTo: Date(), toGranularity: .month) }
+    private var isCurrentMonth: Bool { month == currentMonth }
 
     private func chip(_ title: String, color: Color?, id: UUID?) -> some View {
         let selected = filter == id
@@ -153,10 +158,10 @@ struct CalendarPanel: View {
     private func colors(on key: String) -> [Color] { done(on: key).map(\.color) }
 
     private func dayCell(_ date: Date, number: Int) -> some View {
-        let key = ActivityLog.key(for: date)
+        let key = ActivityLog.key(for: date, calendar: calendar)
         let fills = colors(on: key)
-        let isToday = calendar.isDateInToday(date)
-        let isFuture = !isToday && date > Date()
+        let isToday = key == store.today
+        let isFuture = !isToday && date > store.todayDate
         let shape = RoundedRectangle(cornerRadius: 10 * k)
         return Button { openDay = key } label: {
             ZStack(alignment: .topLeading) {
@@ -197,14 +202,15 @@ struct CalendarPanel: View {
         let monthDays = calendar.range(of: .day, in: .month, for: month)!.count
         let elapsed: Int
         if isCurrentMonth {
-            elapsed = calendar.component(.day, from: Date())
-        } else if month > Date() {
+            elapsed = calendar.component(.day, from: store.todayDate)
+        } else if month > currentMonth {
             return nil
         } else {
             elapsed = monthDays
         }
         let count = (0..<elapsed).filter { offset in
-            !colors(on: ActivityLog.key(for: calendar.date(byAdding: .day, value: offset, to: month)!)).isEmpty
+            let date = calendar.date(byAdding: .day, value: offset, to: month)!
+            return !colors(on: ActivityLog.key(for: date, calendar: calendar)).isEmpty
         }.count
         let span = isCurrentMonth ? "\(count) of \(elapsed) days so far this month" : "\(count) of \(elapsed) days"
         if let name = filter.flatMap({ id in items.first { $0.id == id }?.name }) {
