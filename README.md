@@ -1,6 +1,6 @@
 # Vratika · व्रतिका
 
-Vratika is a macOS app for named timers and daily habits. Build interval routines for workouts or focus sessions, follow a guided breathing timer, and see what you completed on a monthly calendar. The name comes from the Sanskrit *vrata*, a vow kept day by day.
+Vratika is a Mac and iPhone app for named timers and daily habits. Build interval routines for workouts or focus sessions, follow a guided breathing timer, and see what you completed on a monthly calendar. The name comes from the Sanskrit *vrata*, a vow kept day by day.
 
 ![Vratika’s light dashboard with timer cards, daily habits, and a monthly activity calendar](docs/screenshots/dashboard-light.png)
 
@@ -8,9 +8,9 @@ Vratika is a macOS app for named timers and daily habits. Build interval routine
 
 - **Interval timers** run through named steps with individual durations and a repeat count. A timer appears in the calendar when you finish a run.
 - **Breathing timers** let you choose a session length and set separate inhale and humming exhale durations.
-- **Daily habits** take one click to mark complete and a second click to undo. Right-click a card to edit or delete it.
+- **Daily habits** take one tap to mark complete and a second tap to undo. Touch and hold a card on iPhone or right-click on Mac to edit or delete it.
 - **The activity calendar** uses each item’s color to show what you completed. Filter by a timer or habit, or click a date to review activity and log a missed habit.
-- **Appearance and launch** follow your Mac’s light or dark appearance. In the **Timer** menu, use **Open App In** to choose full screen, minimized, or windowed for the next launch.
+- **Appearance** follows your device’s light or dark appearance. On Mac, use **Open App In** in the **Timer** menu to choose full screen, minimized, or windowed for the next launch.
 
 ## Screenshots
 
@@ -38,9 +38,12 @@ Vratika is a macOS app for named timers and daily habits. Build interval routine
 
 ## Build and run
 
-Requires macOS 14 or later. To run in Xcode, open `Vratika.xcodeproj`, select the **Vratika** scheme and **My Mac**, then press **⌘R**.
+Requires macOS 14 or iOS 17 or later. Open `Vratika.xcodeproj` in Xcode and select the **Vratika** scheme.
 
-To build from Terminal with Xcode Command Line Tools, run this from the repository root:
+- **Mac**. Select **My Mac** and press **⌘R**.
+- **iPhone**. Connect the phone, select it as the run destination, and select your development team under **Signing & Capabilities**. Use a bundle identifier your team can sign, then press **⌘R**.
+
+To build for Mac from Terminal with Xcode Command Line Tools, run this from the repository root:
 
 ```sh
 ./scripts/build.sh
@@ -55,7 +58,7 @@ The script builds and locally signs Vratika for your Mac’s architecture. Run t
 
 ## Data and iCloud
 
-Vratika saves timers, habits, and calendar history in SwiftData. Signed builds with the iCloud capability sync them through the private CloudKit database for the Apple Account signed in on each Mac. Local changes can be made offline and sync when iCloud is available. Sounds, launch mode, and active timer playback are device-local.
+Vratika saves timers, habits, and calendar history in SwiftData. Signed builds with the iCloud capability sync them through the private CloudKit database across devices using the same Apple Account. Local changes can be made offline and sync when iCloud is available. Sounds, launch mode, and active timer playback are device-local.
 
 On first launch, Vratika imports readable timers, habits, and history from its earlier macOS preferences. It keeps the original preferences for recovery.
 

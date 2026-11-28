@@ -46,35 +46,7 @@ struct SequenceEditor: View {
                     }
                     .transition(.opacity.combined(with: .offset(y: 6)))
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        fieldLabel("Color")
-                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(31), spacing: 10), count: 8),
-                                  alignment: .leading, spacing: 10) {
-                            ForEach(Palette.choices, id: \.key) { choice in
-                                Button { draft.color = choice.key } label: {
-                                    Circle()
-                                        .fill(Palette.accent(choice.key))
-                                        .frame(width: 25, height: 25)
-                                        .scaleEffect(draft.color == choice.key ? 1.12 : 1)
-                                        .overlay {
-                                            if draft.color == choice.key {
-                                                Image(systemName: "checkmark")
-                                                    .font(.system(size: 10, weight: .bold))
-                                                    .foregroundStyle(Palette.onAccent(choice.key))
-                                                    .transition(.scale.combined(with: .opacity))
-                                            }
-                                        }
-                                        .padding(2)
-                                }
-                                .buttonStyle(HoverButtonStyle(cornerRadius: 14))
-                                .motion(.spring(response: 0.3, dampingFraction: 0.6), value: draft.color)
-                                .help(choice.label)
-                                .accessibilityLabel(choice.label)
-                                .accessibilityAddTraits(draft.color == choice.key ? .isSelected : [])
-                            }
-                        }
-                        CustomColorWell(key: $draft.color)
-                    }
+                    EditorColorPicker(key: $draft.color)
                 }
                 // Room inside the scroll view's clip for the 3-point focus ring around text fields.
                 .padding(.horizontal, 5)
@@ -84,6 +56,9 @@ struct SequenceEditor: View {
             }
             .padding(.horizontal, -5)
             .frame(maxHeight: .infinity)
+            #if os(iOS)
+            .scrollDismissesKeyboard(.interactively)
+            #endif
 
             Divider()
             HStack(spacing: 10) {
@@ -104,18 +79,30 @@ struct SequenceEditor: View {
                 .disabled(result == nil)
             }
             .padding(.top, 14)
+            #if os(iOS)
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            #endif
         }
+        #if os(macOS)
         .padding(23)
         .frame(width: 510, height: 500)
-        .background(Palette.sidebar)
+        #else
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
+        .background { Palette.sidebar.ignoresSafeArea() }
         .foregroundStyle(Palette.ink)
         .font(Typeface.ui(13))
         .tint(Palette.accent(draft.color))
+        #if os(macOS)
         .onAppear { titleFocused = true }
+        #endif
     }
 
     private var intervalFields: some View {
         VStack(alignment: .leading, spacing: 8) {
+            #if os(macOS)
             HStack {
                 fieldLabel("Steps")
                 Spacer()
@@ -123,35 +110,37 @@ struct SequenceEditor: View {
                 fieldLabel("Sec").frame(width: 42)
                 Color.clear.frame(width: 68, height: 1)
             }
+            #else
+            fieldLabel("Steps")
+            #endif
             ForEach($steps) { $step in
+                #if os(macOS)
                 HStack(spacing: 6) {
-                    TextField("Step name", text: $step.name)
-                        .font(.system(size: 13))
-                        .accessibilityLabel("Step name")
-                    TextField("0", text: $step.minutes)
-                        .font(.system(size: 13))
-                        .multilineTextAlignment(.center)
-                        .frame(width: 42)
-                        .accessibilityLabel("Minutes")
-                    TextField("00", text: $step.seconds)
-                        .font(.system(size: 13))
-                        .multilineTextAlignment(.center)
-                        .frame(width: 42)
-                        .accessibilityLabel("Seconds")
-                    rowButton("Move up", symbol: "chevron.up", isEnabled: step.id != steps.first?.id) {
-                        guard let index = steps.firstIndex(where: { $0.id == step.id }), index > 0 else { return }
-                        steps.swapAt(index, index - 1)
-                    }
-                    rowButton("Move down", symbol: "chevron.down", isEnabled: step.id != steps.last?.id) {
-                        guard let index = steps.firstIndex(where: { $0.id == step.id }), index + 1 < steps.count else { return }
-                        steps.swapAt(index, index + 1)
-                    }
-                    rowButton("Remove step", symbol: "minus.circle", isEnabled: steps.count > 1) {
-                        steps.removeAll { $0.id == step.id }
+                    stepName($step.name)
+                    numberField("0", value: $step.minutes, width: 42, label: "Minutes")
+                    numberField("00", value: $step.seconds, width: 42, label: "Seconds")
+                    stepActions(step.id)
+                }
+                .transition(.opacity.combined(with: .move(edge: .top)))
+                #else
+                VStack(alignment: .leading, spacing: 4) {
+                    stepName($step.name)
+                    HStack(spacing: 6) {
+                        VStack(spacing: 4) {
+                            fieldLabel("Min")
+                            numberField("0", value: $step.minutes, width: 44, label: "Minutes")
+                        }
+                        VStack(spacing: 4) {
+                            fieldLabel("Sec")
+                            numberField("00", value: $step.seconds, width: 44, label: "Seconds")
+                        }
+                        Spacer(minLength: 0)
+                        stepActions(step.id)
                     }
                 }
-                .textFieldStyle(.roundedBorder)
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .padding(10)
+                .background(Palette.panel, in: RoundedRectangle(cornerRadius: 12))
+                #endif
             }
 
             HStack {
@@ -161,12 +150,7 @@ struct SequenceEditor: View {
                 .disabled(steps.count >= 50)
                 Spacer()
                 fieldLabel("Rounds")
-                TextField("1", text: $rounds)
-                    .font(.system(size: 13))
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 45)
-                    .accessibilityLabel("Rounds")
+                numberField("1", value: $rounds, width: 45, label: "Rounds")
             }
             if !validIntervals {
                 Text("Give each step a name and duration. Enter 0–999 minutes, 0–59 seconds and 1–99 rounds.")
@@ -183,12 +167,7 @@ struct SequenceEditor: View {
             HStack {
                 fieldLabel("Session length")
                 Spacer()
-                TextField("15", text: $duration)
-                    .font(.system(size: 13))
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.center)
-                    .frame(width: 48)
-                    .accessibilityLabel("Session length in minutes")
+                numberField("15", value: $duration, width: 48, label: "Session length in minutes")
                 Text("min").foregroundStyle(Palette.secondary)
             }
             phaseStepper("Inhale", value: $draft.inhaleSeconds)
@@ -215,9 +194,48 @@ struct SequenceEditor: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func stepName(_ name: Binding<String>) -> some View {
+        TextField("Step name", text: name)
+            .font(.system(size: 13))
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Step name")
+    }
+
+    private func numberField(_ placeholder: String, value: Binding<String>, width: CGFloat, label: String) -> some View {
+        TextField(placeholder, text: value)
+            .font(.system(size: 13))
+            .textFieldStyle(.roundedBorder)
+            .multilineTextAlignment(.center)
+            .frame(width: width)
+            .accessibilityLabel(label)
+            #if os(iOS)
+            .keyboardType(.numberPad)
+            #endif
+    }
+
+    @ViewBuilder
+    private func stepActions(_ id: UUID) -> some View {
+        rowButton("Move up", symbol: "chevron.up", isEnabled: id != steps.first?.id) {
+            guard let index = steps.firstIndex(where: { $0.id == id }), index > 0 else { return }
+            steps.swapAt(index, index - 1)
+        }
+        rowButton("Move down", symbol: "chevron.down", isEnabled: id != steps.last?.id) {
+            guard let index = steps.firstIndex(where: { $0.id == id }), index + 1 < steps.count else { return }
+            steps.swapAt(index, index + 1)
+        }
+        rowButton("Remove step", symbol: "minus.circle", isEnabled: steps.count > 1) {
+            steps.removeAll { $0.id == id }
+        }
+    }
+
     private func rowButton(_ label: String, symbol: String, isEnabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 17, height: 21)
+            Image(systemName: symbol)
+                #if os(macOS)
+                .frame(width: 17, height: 21)
+                #else
+                .frame(width: 44, height: 44)
+                #endif
         }
         .buttonStyle(HoverButtonStyle(cornerRadius: 4))
         .help(label)

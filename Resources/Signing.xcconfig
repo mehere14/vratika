@@ -3,3 +3,7 @@ CODE_SIGN_STYLE = Manual
 CODE_SIGN_IDENTITY = -
 
 #include? "GeneratedSigning/Signing.xcconfig"
+
+CODE_SIGN_STYLE[sdk=iphoneos*] = Automatic
+CODE_SIGN_IDENTITY[sdk=iphoneos*] = Apple Development
+CODE_SIGN_ENTITLEMENTS[sdk=iphone*] = $(VRATIKA_IOS_ENTITLEMENTS)

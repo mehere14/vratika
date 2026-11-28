@@ -9,6 +9,7 @@ struct TimerStage: View {
     @Environment(\.uiScale) private var k
     let sequence: TimerSequence
     @ObservedObject var store: TimerStore
+    let compact: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var roundFlash = false
 
@@ -17,21 +18,22 @@ struct TimerStage: View {
     private var isBreathing: Bool { sequence.kind == .breathing }
     private var isFinished: Bool { store.status == .finished }
     private var animating: Bool { store.status == .running && !reduceMotion }
+    private var inset: CGFloat { compact ? 16 : 32 * k }
 
     var body: some View {
         VStack(spacing: 0 * k) {
             hero
-                .padding(.horizontal, 32 * k)
-                .padding(.top, 26 * k)
+                .padding(.horizontal, inset)
+                .padding(.top, compact ? 16 : 26 * k)
             TimelineChart(segments: segments, elapsed: store.elapsed, finished: isFinished,
                           animating: animating, groupedByRound: !isBreathing && sequence.rounds > 1,
-                          currentRound: position?.round, color: color(for:))
-                .padding(.horizontal, 32 * k)
-                .padding(.top, 22 * k)
+                          currentRound: position?.round, compact: compact, color: color(for:))
+                .padding(.horizontal, inset)
+                .padding(.top, compact ? 12 : 22 * k)
                 .frame(maxHeight: .infinity)
             footer
-                .padding(.horizontal, 32 * k)
-                .padding(.vertical, 20 * k)
+                .padding(.horizontal, inset)
+                .padding(.vertical, compact ? 14 : 20 * k)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
@@ -51,12 +53,15 @@ struct TimerStage: View {
     // MARK: Hero
 
     private var hero: some View {
-        HStack(alignment: .lastTextBaseline, spacing: 24 * k) {
-            VStack(alignment: .leading, spacing: 12 * k) {
+        let layout = compact
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 24 * k))
+        return layout {
+            VStack(alignment: .leading, spacing: compact ? 8 : 12 * k) {
                 roundBadge
                 ZStack(alignment: .leading) {
                     Text(heroTitle)
-                        .font(Typeface.ui(64 * k, .bold))
+                        .font(Typeface.ui(compact ? 36 : 64 * k, .bold))
                         .foregroundStyle(currentColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -67,22 +72,26 @@ struct TimerStage: View {
                 .motion(.spring(response: 0.45, dampingFraction: 0.85), value: heroTitle)
                 .accessibilityAddTraits(.updatesFrequently)
             }
-            Spacer(minLength: 0)
-            if isFinished {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 72 * k, weight: .light))
-                    .foregroundStyle(accent)
-                    .symbolEffect(.bounce, value: isFinished)
-                    .transition(.scale.combined(with: .opacity))
-            } else {
-                Text(clockString(stepRemaining))
-                    .font(Typeface.number(stepRemaining >= 3600 ? 76 : 100))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .contentTransition(.numericText(countsDown: true))
-                    .motion(.easeOut(duration: 0.2), value: stepRemaining)
-                    .accessibilityLabel("\(durationLabel(stepRemaining)) left in \(heroTitle)")
+            if !compact { Spacer(minLength: 0) }
+            Group {
+                if isFinished {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: compact ? 60 : 72 * k, weight: .light))
+                        .foregroundStyle(accent)
+                        .symbolEffect(.bounce, value: isFinished)
+                        .transition(.scale.combined(with: .opacity))
+                } else {
+                    Text(clockString(stepRemaining))
+                        .font(Typeface.number(compact ? 76 : (stepRemaining >= 3600 ? 76 : 100)))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(compact ? 0.5 : 1)
+                        .contentTransition(.numericText(countsDown: true))
+                        .motion(.easeOut(duration: 0.2), value: stepRemaining)
+                        .accessibilityLabel("\(durationLabel(stepRemaining)) left in \(heroTitle)")
+                }
             }
+            .frame(maxWidth: compact ? .infinity : nil)
         }
         .motion(.spring(response: 0.5, dampingFraction: 0.75), value: isFinished)
     }
@@ -140,16 +149,28 @@ struct TimerStage: View {
     // MARK: Footer
 
     /// Whole-session time, labelled in words so it cannot be mistaken for the step timer.
+    @ViewBuilder
     private var footer: some View {
         let total = Double(sequence.totalSeconds)
         let done = Int(min(total, store.elapsed))
         let left = max(0, Int(ceil(total - store.elapsed)))
-        return HStack(alignment: .center) {
-            sessionLabel("Done", value: done, alignment: .leading)
-            Spacer(minLength: 12)
-            controls
-            Spacer(minLength: 12)
-            sessionLabel("To go", value: left, alignment: .trailing)
+        if compact {
+            VStack(spacing: 14) {
+                controls
+                HStack {
+                    sessionLabel("Done", value: done, alignment: .leading)
+                    Spacer()
+                    sessionLabel("To go", value: left, alignment: .trailing)
+                }
+            }
+        } else {
+            HStack {
+                sessionLabel("Done", value: done, alignment: .leading)
+                Spacer(minLength: 12)
+                controls
+                Spacer(minLength: 12)
+                sessionLabel("To go", value: left, alignment: .trailing)
+            }
         }
     }
 
@@ -163,7 +184,7 @@ struct TimerStage: View {
                 .font(Typeface.ui(20 * k, .medium))
                 .monospacedDigit()
         }
-        .frame(width: 130 * k, alignment: alignment == .leading ? .leading : .trailing)
+        .frame(width: compact ? nil : 130 * k, alignment: alignment == .leading ? .leading : .trailing)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(durationLabel(value)) \(title.lowercased()) in session")
     }
@@ -182,7 +203,7 @@ struct TimerStage: View {
                 }
                 .font(Typeface.ui(15 * k, .semibold))
                 .foregroundStyle(Palette.onAccent(sequence.color))
-                .frame(width: 158 * k, height: 45 * k)
+                .frame(width: compact ? 132 : 158 * k, height: 45 * k)
                 .background(accent, in: Capsule())
                 .shadow(color: accent.opacity(store.status == .running ? 0 : 0.35), radius: 14, y: 4)
             }
@@ -198,7 +219,7 @@ struct TimerStage: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 13 * k, weight: .medium))
-                .frame(width: 39 * k, height: 39 * k)
+                .frame(width: compact ? 44 : 39 * k, height: compact ? 44 : 39 * k)
                 .background(Palette.raised, in: Circle())
                 .overlay { Circle().strokeBorder(Palette.line) }
         }
@@ -276,17 +297,19 @@ private struct TimelineChart: View {
     let animating: Bool
     let groupedByRound: Bool
     let currentRound: Int?
+    let compact: Bool
     let color: (Int) -> Color
-
-    private let columnGap: CGFloat = 6
-    private let roundGap: CGFloat = 20
 
     var body: some View {
         GeometryReader { proxy in
             let rounds = groupedByRound ? (segments.map(\.round).max() ?? 0) + 1 : 1
+            let columnCount = CGFloat(max(1, segments.count))
+            let columnGap = compact ? min(6, proxy.size.width / columnCount * 0.2) : 6
+            let roundGap = compact ? min(20, proxy.size.width / CGFloat(rounds) * 0.15) : 20
             let gaps = CGFloat(max(0, segments.count - rounds)) * columnGap + CGFloat(rounds - 1) * roundGap
-            let width = max(3, (proxy.size.width - gaps) / CGFloat(max(1, segments.count)))
-            let labelHeight: CGFloat = width >= 34 ? (groupedByRound ? 52 : 34) : (groupedByRound ? 24 : 0)
+            let width = max(compact ? 0 : 3, (proxy.size.width - gaps) / columnCount)
+            let showRoundLabel = groupedByRound && (!compact || proxy.size.width / CGFloat(rounds) >= 18)
+            let labelHeight: CGFloat = width >= 34 ? (showRoundLabel ? 52 : 34) : (showRoundLabel ? 24 : 0)
             let chartHeight = max(60, proxy.size.height - labelHeight - 14)
             let longest = segments.map(\.length).max() ?? 1
 
@@ -301,7 +324,7 @@ private struct TimelineChart: View {
                                        showLabel: width >= 34)
                             }
                         }
-                        if groupedByRound {
+                        if showRoundLabel {
                             Text(width >= 22 ? "Round \(round + 1)" : "\(round + 1)")
                                 .font(Typeface.ui(11 * k, round == currentRound ? .bold : .medium))
                                 .foregroundStyle(round == currentRound ? Palette.ink : Palette.secondary)

@@ -1,8 +1,13 @@
-import AppKit
 import Combine
 import CoreData
 import Foundation
 import SwiftData
+#if os(macOS)
+import AppKit
+#else
+import AudioToolbox
+import UIKit
+#endif
 
 enum LaunchMode: String, CaseIterable, Identifiable {
     case fullscreen = "Full screen"
@@ -15,6 +20,7 @@ enum LaunchMode: String, CaseIterable, Identifiable {
 @MainActor
 final class TimerStore: ObservableObject {
     enum Status { case ready, running, paused, finished }
+    private enum Cue: String, CaseIterable { case finished = "Glass", breath = "Pop", step = "Tink" }
 
     @Published private(set) var sequences: [TimerSequence] = []
     @Published private(set) var selectedID: UUID?
@@ -22,6 +28,7 @@ final class TimerStore: ObservableObject {
     @Published private(set) var elapsed: Double = 0
     @Published private(set) var habits: [Habit] = []
     @Published private(set) var log = ActivityLog()
+    @Published private(set) var todayDate: Date
     @Published private(set) var startupFailure: String?
     @Published var storageError: String?
     @Published var sounds: Bool {
@@ -35,21 +42,30 @@ final class TimerStore: ObservableObject {
     private let now: () -> Double
     private var library: TimerLibrary?
     private var libraryChanges: AnyCancellable?
+    private var dateChanges: AnyCancellable?
     private var playingSequence: TimerSequence?
     private var beganAt: Double?
     private var tickTimer: Timer?
-    private var backgroundActivity: NSObjectProtocol?
     private var offset: Double = 0
     private var lastPosition: TimelinePosition?
-    private var wakeObserver: NSObjectProtocol?
     private var loggedThisRun = false
+    #if os(macOS)
+    private var backgroundActivity: NSObjectProtocol?
+    #else
+    private static let soundIDs: [Cue: SystemSoundID] = Dictionary(uniqueKeysWithValues: Cue.allCases.compactMap { cue in
+        guard let url = Bundle.main.url(forResource: cue.rawValue, withExtension: "wav", subdirectory: "Sounds") else { return nil }
+        var id: SystemSoundID = 0
+        guard AudioServicesCreateSystemSoundID(url as CFURL, &id) == kAudioServicesNoError else { return nil }
+        return (cue, id)
+    })
+    #endif
 
-    // Wall-clock time keeps advancing while the Mac sleeps, unlike system uptime, so a timer
-    // that spans a sleep resumes at the right point instead of stalling.
+    // A running timer catches up from wall-clock time after sleep or suspension.
     init(defaults: UserDefaults = .standard, now: @escaping () -> Double = { Date().timeIntervalSince1970 },
          configuration: ModelConfiguration = ModelConfiguration("Vratika")) {
         self.defaults = defaults
         self.now = now
+        todayDate = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: now()))
         sounds = defaults.object(forKey: "sounds") as? Bool ?? true
         launchMode = defaults.string(forKey: "launchMode").flatMap(LaunchMode.init(rawValue:)) ?? .fullscreen
         selectedID = defaults.string(forKey: "selected").flatMap(UUID.init(uuidString:))
@@ -63,6 +79,7 @@ final class TimerStore: ObservableObject {
         } catch {
             startupFailure = error.localizedDescription
         }
+        observeDateChanges()
     }
 
     private func importPreferences(into library: TimerLibrary) throws {
@@ -110,13 +127,35 @@ final class TimerStore: ObservableObject {
                     as? NSPersistentCloudKitContainer.Event else { return false }
                 return event.type == .import && event.succeeded && event.endDate != nil
             }
-        libraryChanges = Publishers.Merge3(
+        libraryChanges = Publishers.Merge(
             imports,
-            notifications.publisher(for: .NSPersistentStoreRemoteChange),
-            notifications.publisher(for: NSApplication.didBecomeActiveNotification)
+            notifications.publisher(for: .NSPersistentStoreRemoteChange)
         )
         .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
         .sink { [weak self] _ in self?.reloadLibrary() }
+    }
+
+    private func observeDateChanges() {
+        let notifications = NotificationCenter.default
+        #if os(macOS)
+        let didBecomeActive = NSApplication.didBecomeActiveNotification
+        let resume = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+        #else
+        let didBecomeActive = UIApplication.didBecomeActiveNotification
+        let resume = notifications.publisher(for: UIApplication.significantTimeChangeNotification)
+        #endif
+        dateChanges = Publishers.Merge3(
+            notifications.publisher(for: didBecomeActive),
+            notifications.publisher(for: .NSCalendarDayChanged),
+            resume
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] notification in
+            guard let self else { return }
+            refreshDate()
+            if notification.name == didBecomeActive { reloadLibrary() }
+            tick()
+        }
     }
 
     private func reloadLibrary() {
@@ -161,11 +200,17 @@ final class TimerStore: ObservableObject {
 
     // MARK: Habits and the activity log
 
-    var today: String { ActivityLog.key(for: Date(timeIntervalSince1970: now())) }
+    var today: String { ActivityLog.key(for: todayDate) }
+
+    private func refreshDate() {
+        let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: now()))
+        if day != todayDate { todayDate = day }
+    }
 
     func isDone(_ id: UUID, on day: String? = nil) -> Bool { log.contains(id, on: day ?? today) }
 
     func toggleHabit(_ habit: Habit, on day: String? = nil) {
+        if day == nil { refreshDate() }
         let day = day ?? today
         let done = !log.contains(habit.id, on: day)
         editLibrary { snapshot in
@@ -281,6 +326,7 @@ final class TimerStore: ObservableObject {
         elapsed = min(Double(sequence.totalSeconds), value)
         // A run counts for the day only when it finishes.
         if !loggedThisRun && elapsed >= Double(sequence.totalSeconds) {
+            refreshDate()
             let day = today
             loggedThisRun = editLibrary { snapshot in
                 guard snapshot.sequences.contains(where: { $0.id == sequence.id }) else { return }
@@ -293,24 +339,22 @@ final class TimerStore: ObservableObject {
         if current == nil {
             endClock()
             status = .finished
-            playSound("Glass")
+            playSound(.finished)
         } else if current != lastPosition {
-            playSound(sequence.kind == .breathing ? "Pop" : "Tink")
+            playSound(sequence.kind == .breathing ? .breath : .step)
         }
         lastPosition = current
     }
 
     private func startClock() {
+        #if os(macOS)
         // .userInitiated also disables idle system sleep and App Nap, so cues keep firing on time.
         backgroundActivity = ProcessInfo.processInfo.beginActivity(
             options: .userInitiated, reason: "Keep timer cues on time"
         )
-        // If the Mac sleeps anyway (lid closed, Apple menu > Sleep), catch up the moment it wakes.
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
+        #else
+        UIApplication.shared.isIdleTimerDisabled = true
+        #endif
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -320,22 +364,29 @@ final class TimerStore: ObservableObject {
     }
 
     private func endClock() {
+        #if os(iOS)
+        let wasRunning = tickTimer != nil
+        #endif
         beganAt = nil
         tickTimer?.invalidate()
         tickTimer = nil
-        if let observer = wakeObserver {
-            NSWorkspace.shared.notificationCenter.removeObserver(observer)
-            wakeObserver = nil
-        }
+        #if os(macOS)
         if let activity = backgroundActivity {
             ProcessInfo.processInfo.endActivity(activity)
             backgroundActivity = nil
         }
+        #else
+        if wasRunning { UIApplication.shared.isIdleTimerDisabled = false }
+        #endif
     }
 
-    private func playSound(_ name: NSSound.Name) {
+    private func playSound(_ cue: Cue) {
         guard sounds else { return }
-        NSSound(named: name)?.play()
+        #if os(macOS)
+        NSSound(named: cue.rawValue)?.play()
+        #else
+        if let id = Self.soundIDs[cue] { AudioServicesPlaySystemSound(id) }
+        #endif
     }
 
     private func setSelection(_ id: UUID?) {

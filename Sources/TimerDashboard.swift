@@ -13,6 +13,12 @@ struct TimerDashboard: View {
     /// Layout scale: 1 at the default 1240×800 window, growing with the window up to 2× in full screen.
     @State private var k: CGFloat = 1
 
+    #if os(iOS)
+    private let phoneLayout = true
+    #else
+    private let phoneLayout = false
+    #endif
+
     private static func scale(for size: CGSize) -> CGFloat {
         min(2, max(1, min(size.width / 1240, size.height / 800)))
     }
@@ -43,19 +49,20 @@ struct TimerDashboard: View {
         .background(Palette.base)
         .foregroundStyle(Palette.ink)
         .font(Typeface.ui(13 * k))
+        #if os(macOS)
         .focusEffectDisabled()
+        #endif
         .onChange(of: editRequest) { _, value in
             if value {
                 perform(.editTimer(.blank()))
                 editRequest = false
             }
         }
-        .sheet(item: $editing) { item in
-            switch item {
-            case .timer(let sequence): SequenceEditor(sequence: sequence) { store.save($0) }
-            case .habit(let habit): HabitEditor(habit: habit) { store.save($0) }
-            }
-        }
+        #if os(iOS)
+        .fullScreenCover(item: $editing, content: editor)
+        #else
+        .sheet(item: $editing, content: editor)
+        #endif
         .alert(pending?.title ?? "", isPresented: Binding(
             get: { pending != nil },
             set: { if !$0 { pending = nil } }
@@ -67,11 +74,19 @@ struct TimerDashboard: View {
         }
     }
 
+    @ViewBuilder
+    private func editor(_ item: EditorItem) -> some View {
+        switch item {
+        case .timer(let sequence): SequenceEditor(sequence: sequence) { store.save($0) }
+        case .habit(let habit): HabitEditor(habit: habit) { store.save($0) }
+        }
+    }
+
     // MARK: Home
 
     private var home: some View {
         GeometryReader { proxy in
-            let wide = proxy.size.width >= 1000 * k
+            let wide = !phoneLayout && proxy.size.width >= 1000 * k
             ScrollView {
                 VStack(alignment: .leading, spacing: 28 * k) {
                     homeHeader
@@ -85,8 +100,8 @@ struct TimerDashboard: View {
                         CalendarPanel(store: store)
                     }
                 }
-                .padding(.horizontal, 36 * k)
-                .padding(.top, 44 * k)
+                .padding(.horizontal, phoneLayout ? 16 : 36 * k)
+                .padding(.top, phoneLayout ? 8 : 44 * k)
                 .padding(.bottom, 32 * k)
                 .frame(maxWidth: 1500 * k)
                 .frame(maxWidth: .infinity)
@@ -113,8 +128,8 @@ struct TimerDashboard: View {
                 Spacer()
                 soundToggle
             }
-            Text(Date(), format: .dateTime.weekday(.wide).month(.wide).day())
-                .font(Typeface.dateline(58 * k))
+            Text(store.todayDate, format: .dateTime.weekday(.wide).month(.wide).day())
+                .font(Typeface.dateline(phoneLayout ? 44 : 58 * k))
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityAddTraits(.isHeader)
@@ -151,6 +166,7 @@ struct TimerDashboard: View {
                         .font(Typeface.ui(12 * k, .semibold))
                         .padding(.vertical, 6 * k)
                         .padding(.horizontal, 10 * k)
+                        .frame(minHeight: phoneLayout ? 44 : nil)
                 }
                 .buttonStyle(HoverButtonStyle(cornerRadius: 8 * k))
                 .foregroundStyle(Palette.secondary)
@@ -246,39 +262,60 @@ struct TimerDashboard: View {
 
     // MARK: Timer screen
 
+    @ViewBuilder
     private func timerScreen(_ sequence: TimerSequence) -> some View {
+        if phoneLayout {
+            GeometryReader { proxy in
+                ScrollView {
+                    timerContent(sequence)
+                        .frame(height: max(550, proxy.size.height))
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        } else {
+            timerContent(sequence)
+        }
+    }
+
+    private func timerContent(_ sequence: TimerSequence) -> some View {
         VStack(alignment: .leading, spacing: 16 * k) {
             HStack(alignment: .center, spacing: 10 * k) {
                 Button { showingTimer = false } label: {
                     Label("Home", systemImage: "chevron.left")
                         .font(Typeface.ui(13 * k, .semibold))
                         .padding(.vertical, 7 * k)
-                        .padding(.horizontal, 10 * k)
+                        .padding(.horizontal, phoneLayout ? 4 : 10 * k)
+                        .frame(minHeight: phoneLayout ? 44 : nil)
                 }
                 .buttonStyle(HoverButtonStyle(cornerRadius: 9 * k))
                 .foregroundStyle(Palette.secondary)
                 .keyboardShortcut(.cancelAction)
                 Text(sequence.name)
-                    .font(Typeface.display(26 * k))
+                    .font(Typeface.display(phoneLayout ? 19 : 26 * k))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 soundToggle
                 Button { perform(.editTimer(sequence)) } label: {
                     Label("Edit", systemImage: "slider.horizontal.3")
-                        .font(Typeface.ui(12 * k, .medium))
+                        #if os(iOS)
+                        .labelStyle(.iconOnly)
+                        #endif
+                        .font(Typeface.ui(phoneLayout ? 16 : 12 * k, .medium))
                         .padding(.vertical, 8 * k)
                         .padding(.horizontal, 12 * k)
+                        .frame(minWidth: phoneLayout ? 44 : nil, minHeight: phoneLayout ? 44 : nil)
                         .background(Palette.panel, in: RoundedRectangle(cornerRadius: 9 * k))
                         .overlay { RoundedRectangle(cornerRadius: 9 * k).strokeBorder(Palette.line) }
                 }
                 .buttonStyle(HoverButtonStyle(cornerRadius: 9 * k))
             }
-            TimerStage(sequence: sequence, store: store)
+            TimerStage(sequence: sequence, store: store, compact: phoneLayout)
         }
-        .padding(.horizontal, 24 * k)
-        .padding(.top, 38 * k)
-        .padding(.bottom, 24 * k)
+        .padding(.horizontal, phoneLayout ? 12 : 24 * k)
+        .padding(.top, phoneLayout ? 4 : 38 * k)
+        .padding(.bottom, phoneLayout ? 8 : 24 * k)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -289,7 +326,7 @@ struct TimerDashboard: View {
             Image(systemName: store.sounds ? "speaker.wave.2" : "speaker.slash")
                 .font(.system(size: 13 * k))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: 33 * k, height: 30 * k)
+                .frame(width: phoneLayout ? 44 : 33 * k, height: phoneLayout ? 44 : 30 * k)
         }
         .buttonStyle(HoverButtonStyle(cornerRadius: 8 * k))
         .foregroundStyle(Palette.secondary)
